@@ -1,0 +1,28 @@
+{
+  "name": "gemini-zero",
+  "version": "0.1.0",
+  "description": "Recursive Autopoiesis in Agentic Systems - Gemini-Zero Environment",
+  "main": "src/kernel.ts",
+  "scripts": {
+    "start": "ts-node src/kernel.ts",
+    "build": "tsc"
+  },
+  "keywords": [
+    "agentic",
+    "gemini",
+    "mcp",
+    "autopoiesis"
+  ],
+  "author": "Jules",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "dotenv": "^16.0.0",
+    "zod": "^3.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.9.3"
+  }
+}

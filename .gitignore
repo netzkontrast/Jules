@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+dist/
+
+# Environment
+.env
+
+# Context Memory (Local State)
+.context/mission_state.json
+
+# System Logs
+*.log
