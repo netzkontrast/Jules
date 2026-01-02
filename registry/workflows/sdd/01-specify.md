@@ -1,37 +1,25 @@
 ---
-name: Specify
-description: Phase 1 of SDD - Specification using Origami Protocol (Decomposition -> Validation -> Evaluation)
+name: Specification
+description: Creates a detailed specification for a feature.
 steps:
-  - decomposition
-  - validation
-  - evaluation
+  - Analyze
+  - Define
+  - Specify
 ---
-<workflow>
-  <step name="decomposition">
-    <agent>Navigator</agent>
-    <instruction>
-      Analyze the feature request: "$ARGUMENTS"
-      Decompose it into atomic requirements.
-      List all functional and non-functional requirements.
-    </instruction>
+# Specification Protocol
+
+<target>$ARGUMENTS</target>
+
+<workflow_steps>
+  <step name="Analyze">
+    <instruction>Analyze the feature request deeply. Understand the 'Why' and the 'What'.</instruction>
   </step>
 
-  <step name="validation">
-    <agent>Navigator</agent>
-    <instruction>
-      Validate the requirements against the CONSTITUTION.md.
-      Ensure no conflicts with existing state (check `thoughts/ledgers`).
-      Verify that the scope is realistic.
-    </instruction>
+  <step name="Define">
+    <instruction>Define the scope boundaries. What is IN and what is OUT?</instruction>
   </step>
 
-  <step name="evaluation">
-    <agent>Navigator</agent>
-    <instruction>
-      Evaluate the complexity of each requirement.
-      Assign a complexity score (1-5).
-      Identify the "Vital Few" (Pareto) requirements that deliver 80% of value.
-      Output the final specification for the Architect.
-    </instruction>
+  <step name="Specify">
+    <instruction>Output a technical specification covering: Data Models, API Endpoints, and User Interaction.</instruction>
   </step>
-</workflow>
+</workflow_steps>
