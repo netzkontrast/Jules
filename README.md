@@ -32,6 +32,7 @@ Gemini-Zero is a recursive, autopoietic development environment designed for age
 *   **Missions**: The agent works on one mission at a time.
 *   **Context**: Use `.context/knowledge_graph.md` to store learned patterns.
 *   **Tools**: The agent uses `read_file`, `write_file`, and `exec_command` to interact with the environment.
+*   **Skills**: Managed via `openskills`. See [docs/OPENSKILLS.md](docs/OPENSKILLS.md) for usage.
 
 ## "Origami" Workflow
 
