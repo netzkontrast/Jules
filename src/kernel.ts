@@ -10,6 +10,7 @@ import { exec } from "child_process";
 import { promisify } from "util";
 import * as readline from 'readline';
 import * as dotenv from 'dotenv';
+import { Loom } from "./utils/loom.js";
 
 dotenv.config();
 
@@ -21,12 +22,14 @@ export class ZeroKernel {
     private mcpClient: Client | null = null;
     private session_history: Set<string> = new Set();
     private estimated_tokens: number = 0;
+    private loom: Loom;
 
     constructor() {
         this.rl = readline.createInterface({
             input: process.stdin,
             output: process.stdout,
         });
+        this.loom = new Loom();
     }
 
     // --- MCP Setup ---
@@ -228,6 +231,9 @@ export class ZeroKernel {
       /exec <cmd>         - Execute shell command
       /docs <query>       - Fetch docs via MCP
       /fold               - Fold context (Session Handoff)
+      /fold <summary>     - Fold context
+      /mission push <msg> - Push a new mission
+      /mission pop        - Complete current mission
       /exit               - Exit kernel
         `;
         console.log(help);
@@ -240,7 +246,16 @@ export class ZeroKernel {
                     process.exit(0);
                 }
 
-                if (trimmed.startsWith('/observe ')) {
+                if (trimmed.startsWith('/mission push ')) {
+                    const msg = trimmed.substring(14).trim();
+                    try {
+                        await this.loom.pushMission(msg);
+                    } catch (e: any) { console.error(e.message); }
+                } else if (trimmed === '/mission pop') {
+                    try {
+                        await this.loom.popMission();
+                    } catch (e: any) { console.error(e.message); }
+                } else if (trimmed.startsWith('/observe ')) {
                     const path = trimmed.substring(9).trim();
                     try {
                         const content = await this.observe(path);

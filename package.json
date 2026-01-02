@@ -22,7 +22,7 @@
     "zod": "^3.22.0"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
+    "@types/node": "^20.19.27",
     "ts-node": "^10.9.0",
     "typescript": "^5.9.3"
   }
