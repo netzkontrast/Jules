@@ -43,6 +43,24 @@ export class Loom {
         state.status = "In-Progress";
         await this.saveState(state);
         console.log(`[Loom] Mission pushed: ${mission}`);
+
+        await this.logRequestToHistory(mission);
+    }
+
+    private async logRequestToHistory(mission: string): Promise<void> {
+        try {
+            const timestamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14); // YYYYMMDDHHMMSS
+            // Sanitize title: take first 30 chars, replace non-alphanumeric with dashes
+            const sanitizedTitle = mission.slice(0, 30).trim().replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+            const filename = `${timestamp}+${sanitizedTitle}.md`;
+            const filepath = path.join('history', filename);
+
+            await fs.mkdir('history', { recursive: true });
+            await fs.writeFile(filepath, mission);
+            console.log(`[Loom] Request logged: ${filepath}`);
+        } catch (error) {
+            console.error(`[Loom] Failed to log request: ${error}`);
+        }
     }
 
     async popMission(): Promise<string> {
