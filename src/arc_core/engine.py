@@ -2,6 +2,7 @@ import os
 import yaml
 import jinja2
 import re
+import datetime
 from pathlib import Path
 from typing import Dict, Any, List
 
@@ -17,9 +18,14 @@ class ARCEngine:
     context rendering via Jinja2, and managing the 'Ledger'.
     """
 
-    def __init__(self, registry_path: str = "registry/agents", ledger_path: str = "thoughts"):
+    def __init__(self, registry_path: str = "registry/agents", ledger_path: str = "thoughts", history_path: str = "history"):
         self.registry_path = Path(registry_path)
         self.ledger_path = Path(ledger_path)
+        self.history_path = Path(history_path)
+
+        # Ensure history directory exists
+        self.history_path.mkdir(exist_ok=True)
+
         self.env = jinja2.Environment(
             loader=jinja2.FileSystemLoader(searchpath=os.getcwd()),
             undefined=jinja2.StrictUndefined
@@ -59,7 +65,7 @@ class ARCEngine:
     def render_prompt(self, agent_name: str, context: Dict[str, Any] = None) -> str:
         """
         Renders the agent's system prompt using Jinja2, injecting context from the Ledger.
-        Also checks context economy (token usage).
+        Also checks context economy (token usage) and saves the prompt to history.
         """
         if context is None:
             context = {}
@@ -76,6 +82,9 @@ class ARCEngine:
 
             # Check Context Economy
             self._check_context_economy(rendered)
+
+            # Save to History
+            self._log_prompt_to_history(agent_name, rendered)
 
             return rendered
         except jinja2.TemplateError as e:
@@ -98,6 +107,20 @@ class ARCEngine:
             # In a real system, this might trigger an exception or a specific return code.
             # For now, we log/print to stderr (or just acknowledge it).
             print(f"[A.R.C. WARNING] Context Economy Alert: Usage at {usage_ratio:.1%} (Threshold: {FOLDING_THRESHOLD:.0%}). Consider Folding.")
+
+    def _log_prompt_to_history(self, agent_name: str, prompt_content: str):
+        """
+        Saves the rendered prompt to the history directory with a timestamp.
+        """
+        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"{timestamp}_{agent_name}_prompt.md"
+        filepath = self.history_path / filename
+
+        try:
+            with open(filepath, "w") as f:
+                f.write(prompt_content)
+        except Exception as e:
+            print(f"[A.R.C. ERROR] Failed to save prompt history: {e}")
 
     def parse_xml_instructions(self, response_text: str) -> Dict[str, Any]:
         """
