@@ -1,0 +1,8 @@
+# Repomix Ignore List
+# Exclude sensitive data and large dependencies
+
+.env
+node_modules/
+.context/
+dist/
+.git/

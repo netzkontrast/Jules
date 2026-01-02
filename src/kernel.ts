@@ -1,0 +1,206 @@
+/**
+ * GEMINI-ZERO KERNEL v0.1
+ * Purpose: Secure File I/O and Documentation Retrieval Bridge.
+ */
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import * as fs from "fs/promises";
+import * as path from 'path';
+import { exec } from "child_process";
+import { promisify } from "util";
+import * as readline from 'readline';
+import * as dotenv from 'dotenv';
+
+dotenv.config();
+
+const execAsync = promisify(exec);
+
+export class ZeroKernel {
+    private rl: readline.Interface;
+    private mcpClient: Client | null = null;
+
+    constructor() {
+        this.rl = readline.createInterface({
+            input: process.stdin,
+            output: process.stdout,
+        });
+    }
+
+    // --- MCP Setup ---
+    async init_mcp() {
+        const mcpCommand = process.env.MCP_SERVER_COMMAND;
+        if (mcpCommand) {
+            console.log(`[Kernel] Connecting to MCP Server: ${mcpCommand}...`);
+            const [cmd, ...args] = mcpCommand.split(' ');
+            const transport = new StdioClientTransport({
+                command: cmd,
+                args: args
+            });
+
+            this.mcpClient = new Client({
+                name: "gemini-zero-kernel",
+                version: "0.1.0"
+            }, {
+                capabilities: {}
+            });
+
+            try {
+                await this.mcpClient.connect(transport);
+                console.log('[Kernel] MCP Connected.');
+            } catch (e: any) {
+                 console.error(`[Kernel] Failed to connect to MCP: ${e.message}`);
+                 this.mcpClient = null;
+            }
+        } else {
+            console.log('[Kernel] No MCP_SERVER_COMMAND configured. Context7 features disabled.');
+        }
+    }
+
+    // Sensory Organ: Read File
+    async observe(filepath: string): Promise<string> {
+        return await fs.readFile(filepath, "utf-8");
+    }
+
+    // Actuator: Write File
+    async manifest(filepath: string, content: string): Promise<void> {
+        const dir = path.dirname(filepath);
+        await fs.mkdir(dir, { recursive: true });
+        await fs.writeFile(filepath, content);
+        console.log(`MANIFESTED: ${filepath}`);
+    }
+
+    // Sensory Organ: Context7 Integration (via MCP)
+    async fetchDocs(query: string) {
+        if (!this.mcpClient) {
+            console.log(`[Kernel] MCP Client not connected. Cannot fetch docs for "${query}".`);
+            return;
+        }
+
+        console.log(`QUERYING CONTEXT7: ${query}`);
+        try {
+            const result = await this.mcpClient.callTool({
+                name: "search_docs",
+                arguments: { query }
+            });
+            return JSON.stringify(result);
+        } catch (e: any) {
+            console.log(`[Kernel] MCP Call Failed: ${e.message}`);
+        }
+    }
+
+    // Folding: Recursive Abstraction (The Handoff)
+    async foldContext(summary: string) {
+        const timestamp = new Date().toISOString().replace(/:/g, "-");
+        await this.manifest(`./thoughts/handoffs/handoff_${timestamp}.md`, summary);
+    }
+
+    // --- Legacy / Compatibility Methods for CLI ---
+
+    async exec_command(command: string): Promise<string> {
+        const destructiveKeywords = ['rm ', 'mv ', 'chmod ', 'chown ', 'sudo '];
+        const isDestructive = destructiveKeywords.some(kw => command.includes(kw));
+
+        if (isDestructive) {
+          const confirmed = await this.ask_user_confirmation(`Execute destructive command: "${command}"? (y/N)`);
+          if (!confirmed) {
+            throw new Error('Command execution aborted by user.');
+          }
+        }
+
+        try {
+          console.log(`[Kernel] Executing: ${command}`);
+          const { stdout, stderr } = await execAsync(command);
+          if (stderr) {
+            console.warn(`[Kernel] stderr: ${stderr}`);
+          }
+          return stdout;
+        } catch (error: any) {
+          throw new Error(`Command failed: ${error.message}`);
+        }
+    }
+
+    private ask_user_confirmation(question: string): Promise<boolean> {
+        return new Promise((resolve) => {
+          this.rl.question(`${question} `, (answer) => {
+            resolve(answer.toLowerCase() === 'y' || answer.toLowerCase() === 'yes');
+          });
+        });
+    }
+
+    async boot() {
+        console.log('--- SYSTEM INITIALIZATION: GEMINI-ZERO PROTOCOL ---');
+        await this.init_mcp();
+        console.log('[Kernel] Environment ready. Starting REPL...');
+        await this.repl();
+    }
+
+    async repl() {
+        const help = `
+    Available Commands:
+      /observe <path>     - Read a file
+      /manifest <path> <txt> - Write to a file
+      /exec <cmd>         - Execute shell command
+      /docs <query>       - Fetch docs via MCP
+      /fold <summary>     - Fold context
+      /exit               - Exit kernel
+        `;
+        console.log(help);
+
+        const ask = () => {
+            this.rl.question('> ', async (line) => {
+                const trimmed = line.trim();
+                if (trimmed === '/exit') {
+                    this.rl.close();
+                    process.exit(0);
+                }
+
+                if (trimmed.startsWith('/observe ')) {
+                    const path = trimmed.substring(9).trim();
+                    try {
+                        const content = await this.observe(path);
+                        console.log(content);
+                    } catch(e: any) { console.error(e.message); }
+                } else if (trimmed.startsWith('/manifest ')) {
+                    const firstSpace = trimmed.indexOf(' ', 10);
+                    if (firstSpace === -1) {
+                        console.error("Usage: /manifest <path> <content>");
+                    } else {
+                        const path = trimmed.substring(10, firstSpace).trim();
+                        const content = trimmed.substring(firstSpace + 1);
+                        try {
+                            await this.manifest(path, content);
+                        } catch(e: any) { console.error(e.message); }
+                    }
+                } else if (trimmed.startsWith('/exec ')) {
+                    const cmd = trimmed.substring(6).trim();
+                    try {
+                        const res = await this.exec_command(cmd);
+                        console.log(res);
+                    } catch(e: any) { console.error(e.message); }
+                } else if (trimmed.startsWith('/docs ')) {
+                    const query = trimmed.substring(6).trim();
+                    const res = await this.fetchDocs(query);
+                    console.log(res);
+                } else if (trimmed.startsWith('/fold ')) {
+                    const summary = trimmed.substring(6).trim();
+                    try {
+                        await this.foldContext(summary);
+                    } catch(e: any) { console.error(e.message); }
+                } else {
+                    console.log("Unknown command. " + help);
+                }
+
+                ask();
+            });
+        };
+        ask();
+    }
+}
+
+if (require.main === module) {
+    const kernel = new ZeroKernel();
+    kernel.boot().catch(err => {
+        console.error('[Kernel] Fatal Error:', err);
+        process.exit(1);
+    });
+}
