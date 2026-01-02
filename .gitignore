@@ -10,3 +10,11 @@ dist/
 
 # System Logs
 *.log
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+sessions/*.md
+thoughts/ledgers/*.json
+!thoughts/ledgers/session_001.json
