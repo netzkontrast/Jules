@@ -64,8 +64,31 @@ export class ZeroKernel {
         return await fs.readFile(filepath, "utf-8");
     }
 
+    // Auditor: The Reflective Mirror
+    auditorReview(filepath: string, content: string): boolean {
+        // 1. Constitutional Check: God Object
+        const lines = content.split('\n').length;
+        if (lines > 300) { // Arbitrary limit for "God Object"
+             console.log(`[Auditor] REJECTED: ${filepath} is too large (${lines} lines). Breaks 'God Object' constraint.`);
+             return false;
+        }
+
+        // 2. Constitutional Check: Skipping Tests
+        if (content.includes('// @skip-tests') || content.includes('// NO_TESTS')) {
+             console.log(`[Auditor] REJECTED: ${filepath} attempts to bypass testing. Violation of Constitution.`);
+             return false;
+        }
+
+        console.log(`[Auditor] APPROVED: ${filepath}`);
+        return true;
+    }
+
     // Actuator: Write File
     async manifest(filepath: string, content: string): Promise<void> {
+        if (!this.auditorReview(filepath, content)) {
+            throw new Error(`Auditor Rejected Change for ${filepath}`);
+        }
+
         const dir = path.dirname(filepath);
         await fs.mkdir(dir, { recursive: true });
         await fs.writeFile(filepath, content);
