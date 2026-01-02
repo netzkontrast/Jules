@@ -16,8 +16,9 @@
   "author": "Jules",
   "license": "MIT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.25.1",
     "dotenv": "^16.0.0",
+    "tsx": "^4.21.0",
     "zod": "^3.22.0"
   },
   "devDependencies": {
