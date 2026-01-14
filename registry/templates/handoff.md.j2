@@ -1,0 +1,15 @@
+# Session Handoff: {{ timestamp }}
+
+## 1. The Goal Horizon
+{{ goal_horizon }}
+
+## 2. The Invariant State
+{{ invariant_state }}
+
+## 3. The Vital Few (Pareto Artifacts)
+{% for file in vital_few %}
+- {{ file }}
+{% endfor %}
+
+## 4. The Dead Ends
+{{ dead_ends }}

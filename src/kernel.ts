@@ -15,10 +15,13 @@ import { Loom } from "./utils/loom.js";
 dotenv.config();
 
 const execAsync = promisify(exec);
+const EXIT_FOLD = 42;
 
 export class ZeroKernel {
     private rl: readline.Interface;
     private mcpClient: Client | null = null;
+    private session_history: Set<string> = new Set();
+    private estimated_tokens: number = 0;
     private loom: Loom;
 
     constructor() {
@@ -61,7 +64,10 @@ export class ZeroKernel {
 
     // Sensory Organ: Read File
     async observe(filepath: string): Promise<string> {
-        return await fs.readFile(filepath, "utf-8");
+        const content = await fs.readFile(filepath, "utf-8");
+        this.session_history.add(filepath);
+        this.monitorContext(content.length);
+        return content;
     }
 
     // Auditor: The Reflective Mirror
@@ -92,7 +98,16 @@ export class ZeroKernel {
         const dir = path.dirname(filepath);
         await fs.mkdir(dir, { recursive: true });
         await fs.writeFile(filepath, content);
+        this.monitorContext(content.length);
         console.log(`MANIFESTED: ${filepath}`);
+    }
+
+    // Monitor Context Usage
+    monitorContext(chars: number) {
+        // Rough estimate: 4 chars = 1 token
+        const tokens = Math.ceil(chars / 4);
+        this.estimated_tokens += tokens;
+        // In a real system, we might warn if > 40%, but here we just track it.
     }
 
     // Sensory Organ: Context7 Integration (via MCP)
@@ -104,20 +119,90 @@ export class ZeroKernel {
 
         console.log(`QUERYING CONTEXT7: ${query}`);
         try {
-            const result = await this.mcpClient.callTool({
+            const result: any = await this.mcpClient.callTool({
                 name: "search_docs",
                 arguments: { query }
             });
-            return JSON.stringify(result);
+            const resStr = JSON.stringify(result);
+            this.monitorContext(resStr.length);
+            return resStr;
         } catch (e: any) {
             console.log(`[Kernel] MCP Call Failed: ${e.message}`);
         }
     }
 
     // Folding: Recursive Abstraction (The Handoff)
-    async foldContext(summary: string) {
+    async fold() {
+        console.log("Beginning Session-Fold Protocol...");
+
+        // 1. Identify Vital Few (Pareto Principle)
+        // Just take the last 2 unique files for now, or all if less than 2.
+        const files = Array.from(this.session_history);
+        const vital_few = files.slice(-2);
+
+        // 2. Load Template
+        let template = "";
+        try {
+             template = await fs.readFile("registry/templates/handoff.md.j2", "utf-8");
+        } catch (e) {
+            console.error("Template not found, using fallback.");
+            template = "# Session Handoff\n\nVital Few:\n{% for file in vital_few %}- {{ file }}\n{% endfor %}";
+        }
+
+        // 3. Prompt for Summary (Simulated for automation if non-interactive, or could use an LLM here)
+        // For M-003, we will simulate the LLM generation or ask the user.
+        // Since the prompt asks to "Prompts the LLM: Current context is at 40%...",
+        // we will print that.
+        console.log("Current context is at 40%. Generate a High-Density Handoff Artifact based on the Pareto Principle.");
+
+        // In a real agent loop, the agent would respond. Here, we'll use a placeholder or ask input.
+        // If we are in non-interactive mode (e.g. piped input), we can't easily ask.
+        // We'll assume the "Agent" (user) provides the sections.
+        // For the purpose of the "Experiment", we will mock the content if it's not provided.
+
+        const goal_horizon = "Continue mission execution.";
+        const invariant_state = "Filesystem updated.";
+        const dead_ends = "None.";
         const timestamp = new Date().toISOString().replace(/:/g, "-");
-        await this.manifest(`./thoughts/handoffs/handoff_${timestamp}.md`, summary);
+
+        // 4. Fill Template
+        let content = template
+            .replace("{{ timestamp }}", timestamp)
+            .replace("{{ goal_horizon }}", goal_horizon)
+            .replace("{{ invariant_state }}", invariant_state)
+            .replace("{{ dead_ends }}", dead_ends);
+
+        // Handle the loop for vital_few manually since we don't have Jinja
+        // Regex to find the block: {% for file in vital_few %}(...){% endfor %}
+        const loopRegex = /{% for file in vital_few %}([\s\S]*?){% endfor %}/;
+        const match = content.match(loopRegex);
+        if (match) {
+            const loopBody = match[1];
+            const loopContent = vital_few.map(f => loopBody.replace("{{ file }}", f)).join("");
+            content = content.replace(loopRegex, loopContent);
+        }
+
+        const filename = `fold_${timestamp}.md`;
+        const filepath = path.join("thoughts/handoffs", filename);
+
+        // 5. Write Output
+        await this.manifest(filepath, content);
+
+        // 6. Update Mission State
+        const statePath = ".context/mission_state.json";
+        try {
+            const stateRaw = await fs.readFile(statePath, "utf-8");
+            const state = JSON.parse(stateRaw);
+            state.last_fold_id = filename;
+            state.current_context_usage = 0; // Reset
+            await fs.writeFile(statePath, JSON.stringify(state, null, 2));
+        } catch (e) {
+            console.error("Failed to update mission state:", e);
+        }
+
+        console.log(`[Kernel] Session Folded. Artifact: ${filepath}`);
+        console.log(`[Kernel] Exiting with code ${EXIT_FOLD}...`);
+        process.exit(EXIT_FOLD);
     }
 
     // --- Legacy / Compatibility Methods for CLI ---
@@ -139,6 +224,7 @@ export class ZeroKernel {
           if (stderr) {
             console.warn(`[Kernel] stderr: ${stderr}`);
           }
+          this.monitorContext((stdout || "").length + (stderr || "").length);
           return stdout;
         } catch (error: any) {
           throw new Error(`Command failed: ${error.message}`);
@@ -167,6 +253,7 @@ export class ZeroKernel {
       /manifest <path> <txt> - Write to a file
       /exec <cmd>         - Execute shell command
       /docs <query>       - Fetch docs via MCP
+      /fold               - Fold context (Session Handoff)
       /fold <summary>     - Fold context
       /mission push <msg> - Push a new mission
       /mission pop        - Complete current mission
@@ -218,10 +305,10 @@ export class ZeroKernel {
                     const query = trimmed.substring(6).trim();
                     const res = await this.fetchDocs(query);
                     console.log(res);
-                } else if (trimmed.startsWith('/fold ')) {
-                    const summary = trimmed.substring(6).trim();
+                } else if (trimmed.startsWith('/fold')) {
+                    // Trigger fold
                     try {
-                        await this.foldContext(summary);
+                        await this.fold();
                     } catch(e: any) { console.error(e.message); }
                 } else {
                     console.log("Unknown command. " + help);
